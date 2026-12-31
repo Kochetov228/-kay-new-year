@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030506">
+<title>hii Kay — happy new year</title>
+<style>
+:root { color-scheme: dark; --mint:#b8f5c2; --muted:#9aa8a0; }
+* { box-sizing:border-box; }
+html,body { margin:0; width:100%; min-height:100%; background:#030506; }
+body { min-height:100svh; overflow:hidden; color:#f4fff5; font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+.stage { position:relative; width:100%; min-height:100svh; display:grid; place-items:center; isolation:isolate; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#102019 0%,#080d0c 38%,#030506 75%); }
+canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.vignette { pointer-events:none; position:absolute; inset:0; z-index:1; background:radial-gradient(ellipse at center,transparent 35%,#0009 100%); }
+.grain { pointer-events:none; position:absolute; inset:-50%; z-index:2; opacity:.055; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"); transform:rotate(8deg); }
+.content { position:relative; z-index:3; width:min(92vw,650px); padding:22px 10px 28px; display:flex; flex-direction:column; align-items:center; text-align:center; pointer-events:none; }
+.spacer { height:min(58vh,560px); min-height:310px; width:100%; }
+.greeting { opacity:0; transform:translateY(22px); transition:opacity 1.35s ease,transform 1.35s cubic-bezier(.2,.8,.2,1); }
+.greeting.show { opacity:1; transform:translateY(0); }
+.hello { font-size:clamp(28px,7vw,48px); line-height:1.05; letter-spacing:-.045em; font-weight:650; color:#f5fff6; text-shadow:0 0 35px #b5ffc533; }
+.hny { margin-top:9px; font-size:clamp(25px,6.6vw,43px); font-weight:750; letter-spacing:-.045em; line-height:1.12;
+  background:linear-gradient(100deg,#fff1c8,#fff,#b9f4d0,#f6c6ff); background-clip:text; -webkit-background-clip:text; color:transparent; }
+.rule { width:46px; height:1px; margin:21px auto 17px; background:linear-gradient(90deg,transparent,#9de9ae,transparent); }
+.wish { color:#d5e5d7; font-size:clamp(14px,3.8vw,18px); line-height:1.65; font-weight:400; letter-spacing:.005em; text-wrap:balance; }
+.actions { pointer-events:auto; margin-top:25px; opacity:0; transition:opacity .8s ease; }
+.actions.show { opacity:1; }
+button { border:1px solid #a6e9b766; border-radius:999px; background:#b8f5c20d; color:#dfffe5; padding:11px 18px; font:600 12px ui-sans-serif,system-ui; letter-spacing:.09em; text-transform:uppercase; backdrop-filter:blur(8px); }
+button:active { transform:scale(.97); }
+.hint { position:absolute; z-index:3; bottom:max(16px,env(safe-area-inset-bottom)); left:0; right:0; text-align:center; color:#68766d; font-size:10px; letter-spacing:.16em; text-transform:uppercase; opacity:0; transition:opacity 1s; }
+.hint.show { opacity:.75; }
+@media (max-height:650px) { .spacer { min-height:260px; height:48vh; } .content { padding-top:8px; } .rule { margin:13px auto 10px; } .actions { margin-top:14px; } }
+@media (prefers-reduced-motion:reduce) { .greeting,.actions,.hint { transition:none; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="art" aria-label="Новогодний салют и ёлка"></canvas>
+  <div class="vignette"></div><div class="grain"></div>
+  <main class="content">
+    <div class="spacer" aria-hidden="true"></div>
+    <section class="greeting" id="greeting">
+      <div class="hello">hii Kay,</div>
+      <div class="hny">happy new year!!!</div>
+      <div class="rule"></div>
+      <div class="wish">Желаю тебе оставаться такой же доброй<br>и удачи на охоте!</div>
+    </section>
+    <div class="actions" id="actions"><button id="again">↻ &nbsp; Смотреть ещё раз</button></div>
+  </main>
+  <div class="hint" id="hint">a little new year magic, just for you</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('art'), ctx = canvas.getContext('2d');
+  const greeting = document.getElementById('greeting'), actions = document.getElementById('actions'), hint = document.getElementById('hint');
+  let W=0,H=0,D=1, start=0, raf=0, particles=[], sparks=[], stars=[];
+  const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function resize(){
+    D=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+    canvas.width=Math.round(W*D); canvas.height=Math.round(H*D); ctx.setTransform(D,0,0,D,0,0);
+    stars=Array.from({length:Math.floor(W*H/9000)},()=>({x:rand(0,W),y:rand(0,H),r:rand(.35,1.15),p:rand(0,6.28)}));
+  }
+  addEventListener('resize',resize,{passive:true}); resize();
+  function burst(x,y,power=1){
+    const count=Math.floor(225*power), hue=[4,42,125,155,190,275][Math.floor(rand(0,6))];
+    for(let i=0;i<count;i++){
+      const a=rand(0,Math.PI*2), speed=rand(2.1,7.2)*power;
+      const life=rand(66,108);
+      particles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
+        life,max:108,hue:hue+rand(-24,24),size:rand(1.35,3.1),drag:.986,gravity:.025});
+    }
+    for(let i=0;i<68*power;i++){
+      const a=rand(0,Math.PI*2), speed=rand(1.5,6.8)*power;
+      sparks.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:rand(22,42),max:42});
+    }
+  }
+  function glow(x,y,r,color,alpha=1){
+    const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,color.replace('ALPHA',String(.22*alpha))); g.addColorStop(1,color.replace('ALPHA','0'));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  function drawStars(t){
+    for(const s of stars){const a=.25+.45*(.5+.5*Math.sin(t*.001+s.p));ctx.fillStyle=`rgba(220,255,230,${a})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();}
+  }
+  function drawParticles(){
+    for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vx*=p.drag;p.vy=p.vy*p.drag+p.gravity;p.life--;
+      const a=clamp(p.life/p.max,0,1), color=`hsla(${p.hue},100%,${68+a*17}%,${a})`;
+      ctx.globalAlpha=a;ctx.strokeStyle=color;ctx.lineWidth=Math.max(.65,p.size*.72);
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*2.15,p.y-p.vy*2.15);ctx.stroke();
+      ctx.fillStyle=color;ctx.shadowBlur=8;ctx.shadowColor=color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*a+.25,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;
+      if(p.life<=0)particles.splice(i,1);
+    }
+    for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.985;p.vy=p.vy*.985+.025;p.life--;
+      ctx.fillStyle=`rgba(255,246,202,${p.life/(p.max||42)})`;ctx.fillRect(p.x,p.y,2.2,2.2);
+      if(p.life<=0)sparks.splice(i,1);
+    }
+  }
+  function treeGeometry(){
+    const scale=Math.min(W/430,H/760,1.15), cx=W/2, top=H*.105, base=Math.min(H*.67,top+Math.min(390,H*.52));
+    return {s:scale,cx,top,base,half:Math.min(W*.34,155*scale)};
+  }
+  function drawTree(progress,t){
+    const {s,cx,top,base,half}=treeGeometry(); const p=clamp(progress,0,1), y=(v)=>top+(base-top)*v;
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    glow(cx,y(.53),half*1.9,'rgba(55,255,111,ALPHA)',p);
+
+    // Trunk is drawn first, so the foliage grows over its upper edge.
+    if(p>.70){
+      const q=clamp((p-.70)/.20,0,1);ctx.globalAlpha=q;
+      ctx.strokeStyle='#a65b24';ctx.lineWidth=8*s;ctx.beginPath();
+      ctx.moveTo(cx-13*s,y(.78));ctx.lineTo(cx-11*s,y(.99));ctx.lineTo(cx+11*s,y(.99));ctx.lineTo(cx+13*s,y(.78));ctx.stroke();
+      ctx.strokeStyle='#d27a30';ctx.lineWidth=2*s;ctx.beginPath();ctx.moveTo(cx,y(.81));ctx.lineTo(cx+1*s,y(.97));ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+
+    // Nine overlapping boughs give the tree a fuller, fluffy silhouette.
+    const levels=9;
+    for(let i=0;i<levels;i++){
+      const f=i/(levels-1), yy=y(.12+f*.66);
+      const w=half*(.17+f*.84), h=(23+f*13)*s;
+      const reveal=clamp((p*1.18-f*.68)*3.1,0,1); if(reveal<=0)continue;
+      ctx.save();ctx.globalAlpha=reveal;
+      const grad=ctx.createLinearGradient(cx-w,yy-h,cx+w,yy+h);
+      grad.addColorStop(0,'#8bea70');grad.addColorStop(.48,'#5bd565');grad.addColorStop(1,'#36ad55');
+      ctx.fillStyle=grad;ctx.shadowColor='#50df70';ctx.shadowBlur=19*s;
+      ctx.beginPath();
+      ctx.moveTo(cx,yy-h*1.25);
+      ctx.bezierCurveTo(cx-w*.28,yy-h*.95,cx-w*.70,yy-h*.20,cx-w,yy+h*.34);
+      ctx.quadraticCurveTo(cx-w*1.08,yy+h*.82,cx-w*.68,yy+h*.78);
+      ctx.quadraticCurveTo(cx-w*.28,yy+h*.78,cx,yy+h*1.12);
+      ctx.quadraticCurveTo(cx+w*.28,yy+h*.78,cx+w*.68,yy+h*.78);
+      ctx.quadraticCurveTo(cx+w*1.08,yy+h*.82,cx+w,yy+h*.34);
+      ctx.bezierCurveTo(cx+w*.70,yy-h*.20,cx+w*.28,yy-h*.95,cx,yy-h*1.25);
+      ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+
+      // Subtle shadow line makes each bough read as a separate layer.
+      ctx.strokeStyle='rgba(12,75,37,.48)';ctx.lineWidth=2.6*s;ctx.beginPath();
+      ctx.moveTo(cx-w*.70,yy+h*.35);ctx.quadraticCurveTo(cx,yy+h*.93,cx+w*.70,yy+h*.35);ctx.stroke();
+      ctx.restore();
+    }
+
+    // Continuous warm fairy-light strand.
+    if(p>.35){
+      const q=clamp((p-.35)/.48,0,1);ctx.globalAlpha=q;
+      ctx.strokeStyle='#07100a';ctx.lineWidth=3.1*s;ctx.shadowColor='#000000';ctx.shadowBlur=1*s;ctx.beginPath();
+      for(let i=0;i<=52;i++){
+        const f=i/52, yy=y(.15+f*.62), w=half*(.12+f*.78);
+        const xx=cx+Math.sin(f*7*Math.PI)*w*.78;
+        if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+      }
+      ctx.stroke();ctx.shadowBlur=0;ctx.globalAlpha=1;
+    }
+
+    // Bright ornaments with a soft halo.
+    const balls=[[-.42,.38,'#ff6476'],[.36,.31,'#70caff'],[-.10,.48,'#d58aff'],[.55,.56,'#ffcf68'],[-.58,.65,'#80dfff'],[.12,.72,'#ff7180'],[-.2,.25,'#f5d36a'],[.02,.59,'#ff9bce']];
+    balls.forEach((b,i)=>{
+      const show=clamp((p-.69-i*.014)*5.5,0,1);if(show<=0)return;
+      const xx=cx+b[0]*half, yy=y(b[1]);ctx.globalAlpha=show;
+      glow(xx,yy,20*s,'rgba(255,220,150,ALPHA)',.9);
+      ctx.fillStyle=b[2];ctx.shadowColor=b[2];ctx.shadowBlur=15*s;
+      ctx.beginPath();ctx.arc(xx,yy,6.5*s,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;ctx.globalAlpha=1;
+    });
+
+    // A warm five-point star.
+    if(p>.84){
+      const q=clamp((p-.84)/.16,0,1), sy=top+3*s;ctx.save();
+      ctx.translate(cx,sy);ctx.rotate(-Math.PI/2);ctx.scale(q,q);
+      ctx.shadowColor='#ffcf5c';ctx.shadowBlur=25*s;ctx.fillStyle='#ffe18a';ctx.beginPath();
+      for(let i=0;i<10;i++){const r=i%2?8*s:19*s,a=i*Math.PI/5;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}
+      ctx.closePath();ctx.fill();ctx.restore();
+    }
+    ctx.restore();
+  }
+  function frame(now){
+    if(!start)start=now;const elapsed=now-start;ctx.clearRect(0,0,W,H);drawStars(now);
+    // A sequence of large overlapping volleys, spread across the upper half.
+    const volleys=[
+      [980,.50,.20,1.35],[1190,.22,.25,1.05],[1370,.78,.23,1.15],
+      [1580,.50,.13,1.45],[1800,.34,.36,1.10],[1990,.69,.34,1.15],
+      [2220,.50,.24,1.35],[2440,.18,.18,1.05],[2630,.83,.18,1.10],
+      [2840,.50,.31,.95]
+    ];
+    if(!window.__kayFired) window.__kayFired=new Set();
+    volleys.forEach((v,i)=>{
+      if(elapsed>=v[0]&&!window.__kayFired.has(i)){
+        window.__kayFired.add(i);
+        burst(W*v[1],H*v[2],v[3]);
+        // A smaller delayed inner pop gives each burst a dense, layered core.
+        setTimeout(()=>burst(W*v[1]+rand(-18,18),H*v[2]+rand(-15,15),v[3]*.42),105);
+      }
+    });
+    drawParticles();
+    const treeStart=3000, treeEnd=6500, treeP=clamp((elapsed-treeStart)/(treeEnd-treeStart),0,1);
+    if(elapsed>treeStart)drawTree(treeP,now);
+    if(elapsed>6750){greeting.classList.add('show');}
+    if(elapsed>8200){actions.classList.add('show');hint.classList.add('show');}
+    if(elapsed<9500||particles.length)raf=requestAnimationFrame(frame);
+  }
+  function play(){cancelAnimationFrame(raf);start=0;particles=[];sparks=[];window.__kayFired=new Set();greeting.classList.remove('show');actions.classList.remove('show');hint.classList.remove('show');ctx.clearRect(0,0,W,H);raf=requestAnimationFrame(frame);}
+  document.getElementById('again').addEventListener('click',play);
+  play();
+})();
+</script>
+</body>
+</html>
